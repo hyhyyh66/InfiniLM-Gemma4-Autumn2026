@@ -88,9 +88,14 @@ def check_model(device):
 def main():
     if not torch.cuda.is_available() or "C550" not in torch.cuda.get_device_name(0).upper():
         raise RuntimeError("This test requires a MetaX C550")
+    # Distinct GEMM shapes can round differently with the image's default "high".
+    # Use full float32 for the parity checks, keeping BF16 as its own test.
+    torch.backends.cuda.matmul.allow_tf32 = False
+    torch.set_float32_matmul_precision("highest")
     torch.manual_seed(42)
     device = torch.device("cuda:0")
     print(torch.cuda.get_device_name(0), torch.__version__, transformers.__version__, flush=True)
+    print("float32 matmul", torch.get_float32_matmul_precision(), flush=True)
     mat = torch.ones((256, 256), device=device, dtype=torch.bfloat16)
     torch.testing.assert_close(mat @ mat, torch.full_like(mat, 256), atol=0, rtol=0)
     print("BF16 matmul OK", flush=True)
