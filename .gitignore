@@ -6,3 +6,7 @@ __pycache__/
 *.bin
 *.log
 checkpoints/
+results/
+gemma4_eval_package*/
+*.zip
+.ruff_cache/
