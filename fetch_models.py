@@ -6,10 +6,11 @@ import datetime
 import hashlib
 import json
 import os
-from pathlib import Path
 import shutil
 import threading
 import time
+from http.client import HTTPException
+from pathlib import Path
 from urllib.request import Request, urlopen
 
 MIB = 1024**2
@@ -103,7 +104,7 @@ def download(root, model, name, size, digest, workers):
                     )
                     read_range(urls[index], handle, end, size)
                     break
-                except (OSError, EOFError, ValueError) as exc:
+                except (OSError, EOFError, ValueError, HTTPException) as exc:
                     log(
                         model,
                         name,
