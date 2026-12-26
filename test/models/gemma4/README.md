@@ -28,5 +28,28 @@ reference the last matching producer. Full attention keeps the full context.
 The reported bytes assume one BF16 sequence of 2048 input and 128 generated
 tokens, excluding workspace, allocator padding and model weights.
 
-This module handles metadata only. Model registration, parameter binding,
-runtime cache writes and C550 forward kernels are still separate work.
+## Cache address and payload tests
+
+Run the following in Bash on Linux after fetching the JSON submodule.
+The first test accepts one or more configurations and uses timestamps for
+individual rows. The second reads two BF16 projections from an existing E2B
+checkpoint as opaque bytes. Neither test executes model inference.
+
+```bash
+d=csrc/models/gemma4
+t=test/models/gemma4
+for name in check_kv check_payload; do
+  c++ -std=c++17 -O2 -Ithird_party/json/include -I"$d" \
+    "$d/gemma4_config.cpp" "$d/gemma4_attention.cpp" "$t/$name.cpp" -o "$name" || break
+done
+./check_kv "$MODEL_DIR/config.json"
+python3 "$t/test_payload.py" ./check_payload "$MODEL_DIR"
+```
+
+Each step reads up to two history spans in logical order. Apply a causal
+window mask over that history and the new chunk. The producer retains the
+new K/V until all shared readers finish. Only then call `commit` once for
+that producer, with a callback copying both contiguous token-major arrays.
+All offsets and lengths are in elements. Oversized chunks write only their
+last window. A consumer never writes. These checks do not exercise the
+InfiniLM device copier, parameter binding or C550 kernels.
