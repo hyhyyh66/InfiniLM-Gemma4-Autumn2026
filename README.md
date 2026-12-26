@@ -43,6 +43,19 @@ python eval_matrix.py "$PKG" --compare results/hf results/engine
 
 `--commands` 仅打印官方脚本的运行命令。分别在本地参考服务和待测服务加载对应模型后执行相应命令，服务与脚本应能访问同一媒体路径。两组结果齐备后再运行 `--compare`。比较工具核对用例 ID、输入、请求错误、文本必含子串和完整输出字符串。它不能替代逐 token 对齐、设备执行跟踪或官方评分。
 
+## 直接运行 Transformers 参考模型
+
+在包含沐曦版 PyTorch、支持 Gemma 4 的 Transformers、Pillow、SciPy 和 SoundFile 的环境下运行。模型目录默认为 `/data/models`，其下每个子目录名与模型 ID 的末段一致。前两条命令分别检查测试逻辑和三种模型的真实输入。后两条需要一张 C550，每次加载一个模型。
+
+```bash
+python -m unittest test_fetch_models test_eval_matrix test_c550_reference
+HF_HUB_OFFLINE=1 python c550_reference.py "$PKG" --check-inputs
+HF_HUB_OFFLINE=1 python c550_reference.py "$PKG" results/direct --model gemma-4-E2B-it
+HF_HUB_OFFLINE=1 python c550_reference.py "$PKG" results/direct --model gemma-4-E4B-it
+```
+
+输入检查在本地加载处理器、渲染聊天模板、解码媒体、检查必需字段和文本掩码。生成时用 BF16、贪心解码和 KV 缓存，记录输出词元、解码文本、耗时和分配显存峰值。重新测试请换空输出目录。脚本直接调用 Transformers，耗时不含 HTTP 和预处理开销。此路径仅用于建立参考结果，正式评测使用主办方脚本。单卡脚本不加载 31B。
+
 ## 下一阶段
 
 在开发分支实现 InfiniLM 模型注册、实际权重绑定及 C550 前向计算。对 E2B、E4B、31B 运行固定集并检查中间张量驻留情况，通过正确性后再测吞吐、首 token 延迟、预填充时间和显存。
